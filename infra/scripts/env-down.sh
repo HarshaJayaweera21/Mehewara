@@ -7,11 +7,13 @@ if ! env_is_up; then
   exit 0
 fi
 
-tf destroy -input=false -auto-approve \
-  -var "state_bucket=$STATE_BUCKET" \
-  -var "image_tag=$(aws ssm get-parameter --name /mehewara/image-tag --query Parameter.Value --output text)" \
-  -var "snapshot_id=$(tf output -raw snapshot_id)" \
-  -var "final_snapshot_id=$(tf output -raw final_snapshot_id)"
+VARS=(-var "state_bucket=$STATE_BUCKET"
+      -var "image_tag=$(aws ssm get-parameter --name /mehewara/image-tag --query Parameter.Value --output text)"
+      -var "snapshot_id=$(tf output -raw snapshot_id)"
+      -var "final_snapshot_id=$(tf output -raw final_snapshot_id)")
+
+# The Service Connect namespace can refuse deletion until ECS finishes removing its services; retry once.
+tf destroy -input=false -auto-approve "${VARS[@]}" || { echo "destroy failed, retrying in 60s"; sleep 60; tf destroy -input=false -auto-approve "${VARS[@]}"; }
 
 aws rds describe-db-snapshots --snapshot-type manual \
   --query "reverse(sort_by(DBSnapshots[?starts_with(DBSnapshotIdentifier,'mehewara-final-')],&SnapshotCreateTime))[3:].DBSnapshotIdentifier" \

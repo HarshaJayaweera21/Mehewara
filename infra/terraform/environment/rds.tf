@@ -3,11 +3,6 @@ resource "aws_db_subnet_group" "this" {
   subnet_ids = aws_subnet.db[*].id
 }
 
-# The password lives in SSM; reading it here puts it in (encrypted, private) state.
-# A restored snapshot keeps its original password, so this value must never change.
-data "aws_ssm_parameter" "db_password" {
-  name = "/mehewara/db-password"
-}
 
 resource "aws_db_instance" "this" {
   identifier                = "mehewara"
@@ -23,7 +18,7 @@ resource "aws_db_instance" "this" {
   publicly_accessible       = false
   db_name                   = var.snapshot_id == "" ? "mehewara" : null
   username                  = "mehewara"
-  password                  = data.aws_ssm_parameter.db_password.value
+  password                  = var.db_password
   snapshot_identifier       = var.snapshot_id != "" ? var.snapshot_id : null
   skip_final_snapshot       = false
   final_snapshot_identifier = var.final_snapshot_id

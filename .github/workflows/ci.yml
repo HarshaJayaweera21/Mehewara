@@ -161,6 +161,8 @@ jobs:
       - name: Plan environment
         if: github.event_name == 'pull_request' && vars.AWS_REGION != ''
         working-directory: infra/terraform/environment
+        env:
+          TF_VAR_db_password: plan-only-placeholder
         run: |
           bucket="mehewara-tfstate-$(aws sts get-caller-identity --query Account --output text)"
           terraform init -input=false -reconfigure -backend-config="bucket=$bucket"

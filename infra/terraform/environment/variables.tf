@@ -19,6 +19,13 @@ variable "final_snapshot_id" {
   type        = string
 }
 
+# From SSM /mehewara/db-password, passed by the scripts as TF_VAR_db_password.
+# Stored in the (encrypted, private) state; a restored snapshot keeps its original password, so it never changes.
+variable "db_password" {
+  type      = string
+  sensitive = true
+}
+
 variable "domain" {
   type    = string
   default = "mehewara.bimsarawijewantha.com"

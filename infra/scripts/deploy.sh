@@ -9,10 +9,12 @@ if ! env_is_up; then
   exit 0
 fi
 
-tf apply -input=false -auto-approve \
-  -var "state_bucket=$STATE_BUCKET" \
-  -var "image_tag=$TAG" \
-  -var "snapshot_id=$(tf output -raw snapshot_id)" \
-  -var "final_snapshot_id=$(tf output -raw final_snapshot_id)"
+VARS=(-var "state_bucket=$STATE_BUCKET" -var "image_tag=$TAG"
+      -var "snapshot_id=$(tf output -raw snapshot_id)"
+      -var "final_snapshot_id=$(tf output -raw final_snapshot_id)")
+
+# Migrate before the new code goes live: update only the migrations task definition first.
+tf apply -input=false -auto-approve "${VARS[@]}" -target=aws_ecs_task_definition.migrations
 run_migrations
+tf apply -input=false -auto-approve "${VARS[@]}"
 wait_healthy

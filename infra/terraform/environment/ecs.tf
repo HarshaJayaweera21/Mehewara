@@ -136,9 +136,9 @@ resource "aws_ecs_task_definition" "ai" {
     environment      = local.env["ai"]
     secrets          = local.secrets["ai"]
     logConfiguration = local.log["ai"]
-    # The slim Python image has no curl, so use Python itself.
+    # The slim Python image has no curl, so use Python itself. "/" is the only route without the internal key.
     healthCheck = {
-      command     = ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/internal/ai/health')"]
+      command     = ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/')"]
       interval    = 30
       timeout     = 5
       retries     = 3
