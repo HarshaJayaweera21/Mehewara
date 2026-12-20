@@ -1,0 +1,73 @@
+name: AWS deploy
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: aws-env
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build images and roll out
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || secrets.VITE_GOOGLE_CLIENT_ID }}
+        run: |
+          set -eu
+          # VITE_GOOGLE_CLIENT_ID is optional: without it the web app hides Google sign-in.
+          build() { # repo dockerfile [extra args...]
+            local image="$REGISTRY/mehewara-$1:$TAG"
+            # Tags are immutable; a re-run of the same commit reuses the pushed image.
+            if aws ecr describe-images --repository-name "mehewara-$1" --image-ids imageTag="$TAG" >/dev/null 2>&1; then
+              echo "$image already pushed"; return
+            fi
+            docker build -f "$2" "${@:3}" -t "$image" .
+            docker push "$image"
+          }
+          build backend backend/Mehewara.API/Dockerfile
+          build migrations backend/Mehewara.API/Dockerfile --target migrations
+          build ai ai-service/mehewara-ai/Dockerfile
+          build frontend web/mehewara-web/Dockerfile --build-arg VITE_API_BASE_URL=/api --build-arg VITE_GOOGLE_CLIENT_ID="$VITE_GOOGLE_CLIENT_ID"
+          aws ssm put-parameter --name /mehewara/image-tag --type String --overwrite --value "$TAG" >/dev/null
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Roll out if the environment is up
+        run: bash infra/scripts/deploy.sh "$TAG"

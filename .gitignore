@@ -578,3 +578,9 @@ GRAPH_REPORT.md
 codex/
 **/codex/
 *.codex
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
