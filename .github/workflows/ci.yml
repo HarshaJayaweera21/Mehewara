@@ -124,3 +124,46 @@ jobs:
 
       - name: Run tests
         run: flutter test --no-pub
+
+  terraform:
+    name: Terraform checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - name: Format
+        run: terraform fmt -check -recursive infra/terraform
+
+      - name: Validate
+        run: |
+          for root in bootstrap persistent environment; do
+            terraform -chdir=infra/terraform/$root init -backend=false -input=false
+            terraform -chdir=infra/terraform/$root validate
+          done
+
+      - name: Log in to AWS (read-only)
+        if: github.event_name == 'pull_request' && vars.AWS_REGION != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Plan environment
+        if: github.event_name == 'pull_request' && vars.AWS_REGION != ''
+        working-directory: infra/terraform/environment
+        run: |
+          bucket="mehewara-tfstate-$(aws sts get-caller-identity --query Account --output text)"
+          terraform init -input=false -reconfigure -backend-config="bucket=$bucket"
+          terraform plan -input=false -lock=false -no-color \
+            -var "state_bucket=$bucket" -var image_tag=plan -var final_snapshot_id=plan > plan.txt
+          { echo '```'; tail -40 plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
