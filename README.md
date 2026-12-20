@@ -369,7 +369,7 @@ Production runs on **AWS (ap-south-1)** at **https://mehewara.bimsarawijewantha.
 2. `infra/scripts/put-secrets.sh`: stores the secrets in SSM Parameter Store. The DB, JWT and internal AI keys are generated; the Gemini key is optional.
 3. In `infra/terraform/persistent`, create `persistent.auto.tfvars` with `budget_email = "..."`. Run `terraform init -backend-config="bucket=mehewara-tfstate-<account_id>"`, then `terraform apply -target=aws_route53_zone.this`.
 4. At Namecheap → Advanced DNS, add the 4 `NS` records for host `mehewara` printed as `name_servers`. Then run the full `terraform apply`.
-5. GitHub repository settings: secrets `AWS_DEPLOY_ROLE_ARN` and `AWS_PLAN_ROLE_ARN` (Terraform outputs), variable `AWS_REGION=ap-south-1`, and the existing `VITE_GOOGLE_CLIENT_ID`.
+5. GitHub repository settings: variables `AWS_DEPLOY_ROLE_ARN`, `AWS_PLAN_ROLE_ARN` (Terraform outputs) and `AWS_REGION=ap-south-1`, and the existing `VITE_GOOGLE_CLIENT_ID`.
 6. Google Cloud Console: add `https://mehewara.bimsarawijewantha.com` to the OAuth client's authorized JavaScript origins.
 7. Run **AWS deploy** once to push the first images, then **AWS env up**.
 
