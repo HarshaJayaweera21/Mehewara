@@ -6,8 +6,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 data "aws_iam_policy_document" "trust" {
   for_each = {
-    deploy = "repo:${var.github_repo}:ref:refs/heads/main"
-    plan   = "repo:${var.github_repo}:pull_request"
+    deploy = "${var.github_sub_prefix}:ref:refs/heads/main"
+    plan   = "${var.github_sub_prefix}:pull_request"
   }
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
