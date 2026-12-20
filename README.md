@@ -169,7 +169,7 @@ To spin up the PostgreSQL database container:
 docker compose -f docker/compose.yml up -d
 ```
 
-*(For full production containerized stack with Nginx, see [docker/compose.prod.yml](docker/compose.prod.yml)).*
+*(Production runs on AWS; see [Live System & Deployment](#-live-system--deployment)).*
 
 ---
 
@@ -320,7 +320,7 @@ Mehewara/
 | **ADR-02** | **Flutter State-Management Approach** | **Provider Pattern (`provider: ^6.1.5`):** Selected Provider with `ChangeNotifier` for reactive UI binding across Citizen reporting and Crew Leader field screens. Provides clean lifecycle dependency injection, seamless `flutter_secure_storage` JWT session handling, and efficient real-time GPS telemetry updates with minimal boilerplate. |
 | **ADR-03** | **Agentic AI Framework & Orchestration Method** | **LangGraph Sequential Pipeline (`FastAPI`):** Selected LangGraph DAG orchestration for a strictly ordered 4-agent cognitive pipeline (`Agent 1 → Agent 2 → Agent 3 → Agent 4`). Eliminates unpredictable ReAct looping by executing allow-listed tools deterministically in Python before prompt injection and enforcing structured Pydantic schema validation. |
 | **ADR-04** | **Database Schema Strategy for Workflow State** | **Normalized Relational Audit Persistence (PostgreSQL):** Persists durable workflow execution state across `workflow_runs`, `workflow_events`, and `approval_history` tables. Retains structured agent input/output payloads, execution timestamps, and human approval audit trails while strictly omitting non-deterministic hidden chain-of-thought tokens. |
-| **ADR-05** | **Cloud Deployment Platform** | **Self-Hosted Linux VPS with Docker Compose & Nginx:** Deployed on a dedicated Cloud VPS host (`51.79.240.142`) using multi-container Docker Compose orchestration and an Nginx 1.27 reverse proxy gateway. Isolates internal microservices (FastAPI AI, PostgreSQL) from public exposure while providing unified CORS, SSL termination, and centralized health monitoring. |
+| **ADR-05** | **Cloud Deployment Platform** | **AWS ECS Fargate + ALB + RDS Multi-AZ, provisioned with Terraform:** every service runs as 2 tasks across 2 Availability Zones behind an Application Load Balancer with HTTPS (ACM); PostgreSQL runs on RDS Multi-AZ. The AI service is reachable only inside the VPC via ECS Service Connect. The environment is created on demand and destroyed afterwards, with the database preserved as an RDS snapshot. |
 
 ---
 
@@ -337,20 +337,43 @@ Mehewara/
 
 ## 🌐 Live System & Deployment
 
-The production system is deployed on a dedicated cloud host (`51.79.240.142`) orchestrated via Docker Compose with an Nginx reverse proxy gateway.
+Production runs on **AWS (ap-south-1)** at **https://mehewara.bimsarawijewantha.com**. The environment is **on demand**: it is started before a demo and torn down afterwards. A scheduled job also tears it down nightly at 23:00 Sri Lanka time.
 
-| Resource | URL / Access Path | Description & Access Notes |
+| Resource | URL |
+| :--- | :--- |
+| **Coordinator Web Portal** | https://mehewara.bimsarawijewantha.com/ |
+| **Swagger UI** | https://mehewara.bimsarawijewantha.com/swagger/index.html |
+| **API Health** | https://mehewara.bimsarawijewantha.com/health |
+| **Business API Base** | `https://mehewara.bimsarawijewantha.com/api` |
+| **Mobile Android APK** | [Download APK (Google Drive)](https://drive.google.com/drive/folders/1rwlvVtLey2Kk6OtXGyAplTVokG1qjRf?usp=sharing) |
+| **Source Repository** | [GitHub Repository](https://github.com/HarshaJayaweera21/Mehewara) |
+
+### Infrastructure (`infra/`)
+
+| Terraform root | Lifetime | What it holds |
 | :--- | :--- | :--- |
-| **Coordinator Web Portal** | [http://51.79.240.142/](http://51.79.240.142/) | Production React 18 web application |
-| **Swagger UI** | [http://51.79.240.142/swagger/index.html](http://51.79.240.142/swagger/index.html) | Interactive API exploration and live testing |
-| **API Health Endpoint** | [http://51.79.240.142/health](http://51.79.240.142/health) | System health status (`HTTP 200 OK` JSON body) |
-| **OpenAPI Definition** | [http://51.79.240.142/swagger/v1/swagger.json](http://51.79.240.142/swagger/v1/swagger.json) | Raw OpenAPI v1 JSON schema definition |
-| **Business API Base** | `http://51.79.240.142/api` | Reverse-proxied gateway; protected calls require Bearer JWT |
-| **Mobile Android APK** | [Download APK (Google Drive)](https://drive.google.com/drive/folders/1rwlvVtLey2Kk6OtXGyAplTVokG1qjRf?usp=sharing) | Runnable Flutter Android release build |
-| **Source Repository** | [GitHub Repository](https://github.com/HarshaJayaweera21/Mehewara) | Source code, branches, and execution evidence |
-| **AI Subsystem (Internal)** | `http://ai-service:8000` | Internal container network; protected from direct public access |
-| **Database (Internal)** | `postgres-db:5432` | Internal PostgreSQL container connection |
-| **System Demonstration** | [Watch Video Demonstration](https://youtu.be/example-mehewara-demo) | 10-minute end-to-end recorded system walkthrough |
+| `infra/terraform/bootstrap` | once (local state) | S3 bucket for Terraform state |
+| `infra/terraform/persistent` | always on (~$1/month) | Route 53 zone for the subdomain, ACM certificate, ECR repositories, GitHub OIDC roles, $10 budget alert |
+| `infra/terraform/environment` | on demand | VPC (2 AZs, NAT per AZ), ALB, ECS Fargate (backend, ai-service, frontend × 2), RDS PostgreSQL Multi-AZ |
+
+### Day-to-day
+
+- **Start:** GitHub → Actions → **AWS env up** → Run (~25 min). The database is restored from the latest snapshot.
+- **Stop:** GitHub → Actions → **AWS env down**. A final DB snapshot is taken and the newest 3 are kept.
+- **Deploy:** merging to `main` builds the images into ECR (**AWS deploy**). If the environment is up, it runs migrations and rolls the services. If it is down, it only pushes the images.
+- The same scripts run locally with AWS credentials: `infra/scripts/env-up.sh`, `env-down.sh`, `deploy.sh <tag>`.
+
+### One-time setup
+
+1. `terraform -chdir=infra/terraform/bootstrap init && terraform -chdir=infra/terraform/bootstrap apply`. Keep the local state file it creates.
+2. `infra/scripts/put-secrets.sh`: stores the secrets in SSM Parameter Store. The DB, JWT and internal AI keys are generated; the Gemini key is optional.
+3. In `infra/terraform/persistent`, create `persistent.auto.tfvars` with `budget_email = "..."`. Run `terraform init -backend-config="bucket=mehewara-tfstate-<account_id>"`, then `terraform apply -target=aws_route53_zone.this`.
+4. At Namecheap → Advanced DNS, add the 4 `NS` records for host `mehewara` printed as `name_servers`. Then run the full `terraform apply`.
+5. GitHub repository settings: variables `AWS_DEPLOY_ROLE_ARN`, `AWS_PLAN_ROLE_ARN` (Terraform outputs) and `AWS_REGION=ap-south-1`, and the existing `VITE_GOOGLE_CLIENT_ID`.
+6. Google Cloud Console: add `https://mehewara.bimsarawijewantha.com` to the OAuth client's authorized JavaScript origins.
+7. Run **AWS deploy** once to push the first images, then **AWS env up**.
+
+**Known limitation:** crew GPS heartbeats are cached in each backend task's memory (`CrewLocationService`). With 2 tasks, an AI recommendation can fall back to the default depot location.
 
 ---
 

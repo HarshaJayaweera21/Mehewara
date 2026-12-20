@@ -207,7 +207,11 @@ using (var scope = app.Services.CreateScope())
     {
         var dbContext = services.GetRequiredService<AppDbContext>();
         // Deploy EF migrations explicitly before startup; never create an unversioned schema here.
-        await DbSeeder.SeedAsync(dbContext, logger);
+        // Several API instances can start at once (ECS runs 2); the lock makes them seed one at a time.
+        await dbContext.Database.OpenConnectionAsync();
+        await dbContext.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock(727001)");
+        try { await DbSeeder.SeedAsync(dbContext, logger); }
+        finally { await dbContext.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock(727001)"); }
     }
     catch (Exception ex)
     {
