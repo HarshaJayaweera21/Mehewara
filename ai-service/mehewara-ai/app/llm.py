@@ -14,7 +14,7 @@ def is_llm_configured() -> bool:
     """Check if a valid Gemini API key is configured."""
     return (
         bool(settings.gemini_api_key)
-        and settings.gemini_api_key not in ("not-set", "your-gemini-api-key-here", "")
+        and settings.gemini_api_key not in ("not-set", "your-gemini-api-key-here", "PLACEHOLDER", "")
     )
 
 
