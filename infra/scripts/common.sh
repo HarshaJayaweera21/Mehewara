@@ -1,5 +1,7 @@
 # Shared setup for env-up.sh / env-down.sh / deploy.sh (sourced, not run).
 set -euo pipefail
+# Git Bash on Windows rewrites "/mehewara/..." into a Windows path for aws.exe; turn that off.
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*"
 export AWS_REGION="${AWS_REGION:-ap-south-1}"
 export AWS_DEFAULT_REGION="$AWS_REGION"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../terraform/environment" && pwd)"

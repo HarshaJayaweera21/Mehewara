@@ -3,6 +3,8 @@
 # Existing parameters are skipped; use --overwrite NAME to replace one.
 # Usage: infra/scripts/put-secrets.sh [--overwrite NAME]
 set -euo pipefail
+# Git Bash on Windows rewrites "/mehewara/..." into a Windows path for aws.exe; turn that off.
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*"
 
 REGION="${AWS_REGION:-ap-south-1}"
 PREFIX="/mehewara"
