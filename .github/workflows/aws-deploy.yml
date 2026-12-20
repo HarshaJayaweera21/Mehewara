@@ -42,7 +42,7 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || secrets.VITE_GOOGLE_CLIENT_ID }}
         run: |
           set -eu
-          test -n "$VITE_GOOGLE_CLIENT_ID" || { echo "Set VITE_GOOGLE_CLIENT_ID in repository variables or secrets"; exit 1; }
+          # VITE_GOOGLE_CLIENT_ID is optional: without it the web app hides Google sign-in.
           build() { # repo dockerfile [extra args...]
             local image="$REGISTRY/mehewara-$1:$TAG"
             # Tags are immutable; a re-run of the same commit reuses the pushed image.

@@ -38,7 +38,7 @@ want jwt-key             && put jwt-key "$(rand 64)"
 want internal-ai-api-key && put internal-ai-api-key "$(rand 48)"
 
 want gemini-api-key        && ask gemini-api-key "Gemini API key (Enter to skip for now)" PLACEHOLDER
-want google-client-id      && ask google-client-id "Google OAuth client ID"
+want google-client-id      && ask google-client-id "Google OAuth client ID (Enter to skip: Google sign-in stays off)" PLACEHOLDER
 want cloudinary-cloud-name && ask cloudinary-cloud-name "Cloudinary cloud name"
 want cloudinary-api-key    && ask cloudinary-api-key "Cloudinary API key"
 want cloudinary-api-secret && ask cloudinary-api-secret "Cloudinary API secret"
