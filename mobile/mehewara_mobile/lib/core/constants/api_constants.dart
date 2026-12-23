@@ -1,14 +1,22 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiConstants {
   /// Base API URL resolving appropriately across Web, Android Emulator, and iOS
   static String get baseUrl {
+    const fromEnv = String.fromEnvironment('API_BASE_URL');
+    if (fromEnv.isNotEmpty) {
+      return fromEnv;
+    }
+    if (dotenv.isInitialized &&
+        dotenv.env['API_BASE_URL'] != null &&
+        dotenv.env['API_BASE_URL']!.trim().isNotEmpty) {
+      return dotenv.env['API_BASE_URL']!.trim();
+    }
     if (kIsWeb) {
-      return 'http://localhost:5194/api';
-    } else if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:5194/api';
+      return 'http://51.79.240.142/api';
     } else {
-      return 'http://localhost:5194/api';
+      return 'http://51.79.240.142/api';
     }
   }
 
